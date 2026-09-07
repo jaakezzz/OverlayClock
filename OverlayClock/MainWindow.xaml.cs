@@ -22,6 +22,9 @@ namespace OverlayClock
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TRANSPARENT = 0x00000020;
 
+        // Declare the system tray icon variable at the class level so the whole window can access it
+        private System.Windows.Forms.NotifyIcon trayIcon;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -32,7 +35,7 @@ namespace OverlayClock
                 // 20 pixels of padding from the top and right edges
                 double padding = 5;
 
-                this.Top = padding;
+                this.Top = 0;
                 // PrimaryScreenWidth automatically accounts for Windows Display Scaling/Zoom!
                 this.Left = SystemParameters.PrimaryScreenWidth - this.Width - padding;
             };
@@ -42,20 +45,83 @@ namespace OverlayClock
             timer.Interval = TimeSpan.FromMilliseconds(100);
             timer.Tick += Timer_Tick;
             timer.Start();
+
+            // -----------------
+            // SYSTEM TRAY SETUP
+            // -----------------
+
+            trayIcon = new System.Windows.Forms.NotifyIcon();
+ 
+            trayIcon.Icon = System.Drawing.SystemIcons.Application;     // For now, use a default built-in Windows icon
+            trayIcon.Text = "Overlay Clock";
+            trayIcon.Visible = true;
+
+            // Create the right-click menu
+            trayIcon.ContextMenuStrip = new System.Windows.Forms.ContextMenuStrip();
+
+            // Add a "Settings" button. When clicked, it fires the 'OpenSettings_Click' method
+            trayIcon.ContextMenuStrip.Items.Add("Settings", null, OpenSettings_Click);
+
+            // Add a "Quit" button. When clicked, it fires the 'Quit_Click' method
+            trayIcon.ContextMenuStrip.Items.Add("Quit", null, Quit_Click);
         }
 
-        private void Timer_Tick(object sender, EventArgs e)
+        private void Timer_Tick(object? sender, EventArgs e)
         {
             // 1. Update the clock text
             ClockText.Text = DateTime.Now.ToString("h:mm tt");
 
-            // 2. Listen for Ctrl (0x11) + Alt (0x12) + F12 (0x7B) to quit
+            // 2. Listen for Settings Hotkey: Ctrl (0x11) + Alt (0x12) + S (0x79)
+            if ((GetAsyncKeyState(0x11) & 0x8000) != 0 &&
+                (GetAsyncKeyState(0x12) & 0x8000) != 0 &&
+                (GetAsyncKeyState(0x79) & 0x8000) != 0)
+            {
+                // We pass 'null' because there is no physical button acting as the sender
+                OpenSettings_Click(null, EventArgs.Empty);
+            }
+
+            // 3. Listen for Quit Hotkey: Ctrl (0x11) + Alt (0x12) + F12 (0x7B)
             if ((GetAsyncKeyState(0x11) & 0x8000) != 0 &&
                 (GetAsyncKeyState(0x12) & 0x8000) != 0 &&
                 (GetAsyncKeyState(0x7B) & 0x8000) != 0)
             {
-                Application.Current.Shutdown();
+                // This now safely routes through the tray icon cleanup before shutting down
+                Quit_Click(null, EventArgs.Empty);
             }
+        }
+
+        // ----------------------
+        // TRAY ICON CLICK EVENTS
+        // ----------------------
+
+        // A variable to track the settings window
+        private SettingsWindow? settingsWindow;
+
+        private void OpenSettings_Click(object? sender, EventArgs e)
+        {
+            // If the window doesn't exist, or the user closed it and it is no longer loaded, build a new one.
+            if (settingsWindow == null || !settingsWindow.IsLoaded)
+            {
+                // We pass 'this' so the SettingsWindow knows exactly which MainWindow to manipulate
+                settingsWindow = new SettingsWindow(this);
+                settingsWindow.Show();
+            }
+            else
+            {
+                // If it is already open, just bring it to the front so they can see it
+                settingsWindow.Activate();
+            }
+        }
+
+        private void Quit_Click(object? sender, EventArgs e)
+        {
+            // *A classic WinForms bug leaves "ghost" icons in the tray if you force-close the app*
+            // Manually hide and destroy the icon memory before shutting down...
+            trayIcon.Visible = false;
+            trayIcon.Dispose();
+
+            // Safely shut down the WPF application.
+            System.Windows.Application.Current.Shutdown();
         }
 
         // This runs the moment the window renders
