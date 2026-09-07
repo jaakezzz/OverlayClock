@@ -11,8 +11,7 @@
                    FontSize="16" 
                    FontWeight="Bold" 
                    HorizontalAlignment="Right" 
-                   VerticalAlignment="Top"
-                   Margin="0,0,0,0">
+                   VerticalAlignment="Top">
             <TextBlock.Effect>
                 <DropShadowEffect Color="Black" BlurRadius="5" ShadowDepth="2" Opacity="0.8"/>
             </TextBlock.Effect>

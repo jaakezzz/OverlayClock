@@ -1,7 +1,7 @@
 ﻿<Window x:Class="OverlayClock.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Clock Settings" Height="250" Width="300"
+        Title="Clock Settings" Height="270" Width="300"
         WindowStartupLocation="CenterScreen"
         Topmost="True" Background="#FFCCCCCC" Foreground="Black">
 
@@ -10,7 +10,6 @@
         <!-- Opacity Header & Readout -->
         <Grid Margin="0,0,0,10">
             <TextBlock Text="Text Opacity" FontWeight="Bold" HorizontalAlignment="Left"/>
-            <!-- This binds directly to the OpacitySlider's value and formats it as a percentage -->
             <TextBlock Text="{Binding ElementName=OpacitySlider, Path=Value, StringFormat={}{0:P0}}" HorizontalAlignment="Right" Foreground="Black"/>
         </Grid>
 
@@ -18,10 +17,16 @@
                 TickFrequency="0.1" IsSnapToTickEnabled="True" 
                 ValueChanged="OpacitySlider_ValueChanged"/>
 
+        <!-- Color Picker Button -->
+        <Button Content="Choose Clock Color..." 
+                Margin="0,15,0,0" 
+                Padding="5"
+                Background="#FFEEEEEE" Foreground="Black" BorderBrush="#FF999999"
+                Click="ColorButton_Click"/>
+
         <!-- Font Size Header & Readout -->
         <Grid Margin="0,30,0,10">
             <TextBlock Text="Font Size" FontWeight="Bold" HorizontalAlignment="Left"/>
-            <!-- This binds directly to the SizeSlider's value -->
             <TextBlock Text="{Binding ElementName=SizeSlider, Path=Value}" HorizontalAlignment="Right" Foreground="Black"/>
         </Grid>
 
