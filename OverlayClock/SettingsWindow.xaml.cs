@@ -18,9 +18,20 @@ namespace OverlayClock
             SizeSlider.Value = _mainWindow.ClockText.FontSize;
 
             // Set the Opacity slider to match the current alpha value of the text
-            var currentColor = ((SolidColorBrush)_mainWindow.ClockText.Foreground).Color;
-            OpacitySlider.Value = currentColor.A / 255.0;
+            var currentTextColor = ((SolidColorBrush)_mainWindow.ClockText.Foreground).Color;
+            OpacitySlider.Value = currentTextColor.A / 255.0;
+
+            // Set the Background Opacity slider to match the current alpha value of the background
+            var currentBgColor = ((SolidColorBrush)_mainWindow.ClockBackground.Background).Color;
+            BgOpacitySlider.Value = currentBgColor.A / 255.0;
+
+            // Set the Font dropdown to match the clock's current font
+            FontComboBox.SelectedItem = _mainWindow.ClockText.FontFamily;
         }
+
+        // ------------------
+        // TEXT SETTINGS
+        // ------------------
 
         private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
@@ -57,6 +68,34 @@ namespace OverlayClock
             }
         }
 
+        // ------------------
+        // BACKGROUND SETTINGS
+        // ------------------
+
+        private void BgOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_mainWindow == null) return;
+
+            byte alpha = (byte)(e.NewValue * 255);
+            var currentColor = ((SolidColorBrush)_mainWindow.ClockBackground.Background).Color;
+
+            _mainWindow.ClockBackground.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(alpha, currentColor.R, currentColor.G, currentColor.B));
+        }
+
+        private void BgColorButton_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dialog = new System.Windows.Forms.ColorDialog())
+            {
+                dialog.AllowFullOpen = true;
+
+                if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                {
+                    byte currentAlpha = (byte)(BgOpacitySlider.Value * 255);
+                    _mainWindow.ClockBackground.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(currentAlpha, dialog.Color.R, dialog.Color.G, dialog.Color.B));
+                }
+            }
+        }
+
         private void SizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
             if (_mainWindow == null) return;
@@ -64,11 +103,24 @@ namespace OverlayClock
             // Push the new font size to the clock
             _mainWindow.ClockText.FontSize = e.NewValue;
 
-            // Dynamically calculate a negative top margin to counter the font's internal padding.
-            double topOffset = (e.NewValue * -0.35) + 5.6;
+            // Push the new font size to the ghost text as well, so it matches
+            _mainWindow.GhostText.FontSize = e.NewValue;
 
-            // Apply the dynamic margin (Left, Top, Right, Bottom)
-            _mainWindow.ClockText.Margin = new Thickness(0, topOffset, 0, 0);
+            // Trigger the main window to update its own layout
+            _mainWindow.RefreshClockLayout();
+        }
+
+        private void FontComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_mainWindow == null || FontComboBox.SelectedItem == null) return;
+
+            // Cast the selected item to a WPF FontFamily and apply it to both texts
+            var newFont = (System.Windows.Media.FontFamily)FontComboBox.SelectedItem;
+            _mainWindow.ClockText.FontFamily = newFont;
+            _mainWindow.GhostText.FontFamily = newFont;
+
+            // Trigger the main window to update its own layout
+            _mainWindow.RefreshClockLayout();
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using System.Windows.Media;
 
 namespace OverlayClock
 {
@@ -29,14 +30,17 @@ namespace OverlayClock
         {
             InitializeComponent();
 
+            // Run the layout math immediately so it looks perfect before settings are ever opened
+            RefreshClockLayout();
+
             // Calculate exact top-right placement on load
             this.Loaded += (s, e) =>
             {
                 // 20 pixels of padding from the top and right edges
-                double padding = 5;
+                double padding = 1;
 
-                this.Top = 0;
-                // PrimaryScreenWidth automatically accounts for Windows Display Scaling/Zoom!
+                this.Top = padding;
+                // PrimaryScreenWidth automatically accounts for Windows Display Scaling/Zoom
                 this.Left = SystemParameters.PrimaryScreenWidth - this.Width - padding;
             };
 
@@ -64,6 +68,34 @@ namespace OverlayClock
 
             // Add a "Quit" button. When clicked, it fires the 'Quit_Click' method
             trayIcon.ContextMenuStrip.Items.Add("Quit", null, Quit_Click);
+        }
+
+        // ----------------------
+        // DYNAMIC LAYOUT MATH
+        // ----------------------
+        public void RefreshClockLayout()
+        {
+            double size = ClockText.FontSize;
+            var fontFamily = ClockText.FontFamily;
+            var weight = ClockText.FontWeight;
+            var style = ClockText.FontStyle;
+            var stretch = ClockText.FontStretch;
+
+            var typeface = new Typeface(fontFamily, style, weight, stretch);
+
+            // Double-Crop Math
+            double topPadding = (fontFamily.Baseline - typeface.CapsHeight) * size;
+            double bottomPadding = (fontFamily.LineSpacing - fontFamily.Baseline) * size;
+
+            Thickness skinTightMargin = new Thickness(0, -topPadding, 0, -bottomPadding);
+            ClockText.Margin = skinTightMargin;
+            GhostText.Margin = skinTightMargin;
+
+            // Proportional Background Padding
+            // Multipliers: 0.375 yields exactly 6px at size 16.
+            double hPad = size * 0.375;
+            double vPad = size * 0.375;
+            ClockBackground.Padding = new Thickness(hPad, vPad, hPad, vPad);
         }
 
         private void Timer_Tick(object? sender, EventArgs e)
