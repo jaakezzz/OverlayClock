@@ -8,7 +8,7 @@
     <Grid>
         <!-- The Background Border -->
         <Border x:Name="ClockBackground" 
-                Background="#80000000" 
+                Background="#00000000" 
                 CornerRadius="8" 
                 HorizontalAlignment="Right" 
                 VerticalAlignment="Top">

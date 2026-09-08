@@ -29,6 +29,13 @@ namespace OverlayClock
             FontComboBox.SelectedItem = _mainWindow.ClockText.FontFamily;
         }
 
+        // Trigger a save to the text file automatically when the user closes the settings window
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+            _mainWindow?.SaveSettings();
+        }
+
         // ------------------
         // TEXT SETTINGS
         // ------------------
@@ -121,6 +128,42 @@ namespace OverlayClock
 
             // Trigger the main window to update its own layout
             _mainWindow.RefreshClockLayout();
+        }
+
+        // ----------------
+        // RESTORE DEFAULTS
+        // ----------------
+        private void DefaultsButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_mainWindow == null) return;
+
+            // 1. Reset the Main Window to your original XAML values
+            _mainWindow.ClockText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(128, 255, 255, 255)); // #80FFFFFF
+            _mainWindow.ClockBackground.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(128, 0, 0, 0)); // #80000000
+
+            var defaultFont = new System.Windows.Media.FontFamily("Segoe UI");
+            _mainWindow.ClockText.FontFamily = defaultFont;
+            _mainWindow.GhostText.FontFamily = defaultFont;
+
+            _mainWindow.ClockText.FontSize = 16;
+            _mainWindow.GhostText.FontSize = 16;
+
+            _mainWindow.RefreshClockLayout();
+
+            // 2. Update the UI sliders in this window to match the reset
+            SizeSlider.Value = 16;
+            OpacitySlider.Value = 0.5;
+            BgOpacitySlider.Value = 0;
+
+            // 3. Scan the combobox to re-select the default font visually
+            foreach (System.Windows.Media.FontFamily font in FontComboBox.Items)
+            {
+                if (font.Source == "Segoe UI")
+                {
+                    FontComboBox.SelectedItem = font;
+                    break;
+                }
+            }
         }
     }
 }

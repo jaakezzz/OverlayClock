@@ -30,6 +30,9 @@ namespace OverlayClock
         {
             InitializeComponent();
 
+            // Load saved user preferences before doing any math
+            LoadSettings();
+
             // Run the layout math immediately so it looks perfect before settings are ever opened
             RefreshClockLayout();
 
@@ -68,6 +71,53 @@ namespace OverlayClock
 
             // Add a "Quit" button. When clicked, it fires the 'Quit_Click' method
             trayIcon.ContextMenuStrip.Items.Add("Quit", null, Quit_Click);
+        }
+
+        // ----------------------
+        // SAVE & LOAD SYSTEM
+        // ----------------------
+        public void SaveSettings()
+        {
+            try
+            {
+                // Convert colors and fonts to standard string formats
+                string textColor = ((SolidColorBrush)ClockText.Foreground).Color.ToString();
+                string bgColor = ((SolidColorBrush)ClockBackground.Background).Color.ToString();
+                string font = ClockText.FontFamily.Source;
+                string size = ClockText.FontSize.ToString();
+
+                string[] lines = { textColor, bgColor, font, size };
+                System.IO.File.WriteAllLines("settings.txt", lines);
+            }
+            catch { /* Silently ignore file locking issues during shutdown */ }
+        }
+
+        public void LoadSettings()
+        {
+            try
+            {
+                if (System.IO.File.Exists("settings.txt"))
+                {
+                    string[] lines = System.IO.File.ReadAllLines("settings.txt");
+                    if (lines.Length >= 4)
+                    {
+                        // Convert strings back to WPF objects
+                        ClockText.Foreground = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(lines[0]));
+                        ClockBackground.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(lines[1]));
+
+                        var savedFont = new System.Windows.Media.FontFamily(lines[2]);
+                        ClockText.FontFamily = savedFont;
+                        GhostText.FontFamily = savedFont;
+
+                        if (double.TryParse(lines[3], out double size))
+                        {
+                            ClockText.FontSize = size;
+                            GhostText.FontSize = size;
+                        }
+                    }
+                }
+            }
+            catch { /* If the file is corrupted, the app will just fall back to the XAML defaults */ }
         }
 
         // ----------------------
@@ -147,6 +197,8 @@ namespace OverlayClock
 
         private void Quit_Click(object? sender, EventArgs e)
         {
+            SaveSettings(); // Save user preferences before quitting
+
             // *A classic WinForms bug leaves "ghost" icons in the tray if you force-close the app*
             // Manually hide and destroy the icon memory before shutting down...
             trayIcon.Visible = false;
