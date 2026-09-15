@@ -1,11 +1,17 @@
 ﻿<Window x:Class="OverlayClock.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Clock Settings" Height="450" Width="300"
+        Title="Clock Settings" Height="620" Width="300"
+        Icon="/Clock_128.ico"
         WindowStartupLocation="CenterScreen"
         Topmost="True" Background="#FFCCCCCC" Foreground="Black">
 
     <StackPanel Margin="20">
+
+        <!-- DISPLAY SETTINGS -->
+        <TextBlock Text="Display Monitor" FontWeight="Bold" Margin="0,0,0,5" Foreground="Black"/>
+        <ComboBox x:Name="MonitorComboBox" SelectionChanged="MonitorComboBox_SelectionChanged" 
+                  Background="#FFEEEEEE" Foreground="Black" BorderBrush="#FF999999" Padding="4" Margin="0,0,0,15"/>
 
         <!-- FONT SETTINGS -->
         <TextBlock Text="Font Style" FontWeight="Bold" Margin="0,0,0,5" Foreground="Black"/>
@@ -18,7 +24,7 @@
             <TextBlock Text="{Binding ElementName=SizeSlider, Path=Value}" HorizontalAlignment="Right" Foreground="Black"/>
         </Grid>
         <Slider x:Name="SizeSlider" Minimum="12" Maximum="100" Value="16" 
-                TickFrequency="2" IsSnapToTickEnabled="True" ValueChanged="SizeSlider_ValueChanged"/>
+                TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="SizeSlider_ValueChanged"/>
 
         <!-- TEXT COLOR SETTINGS -->
         <Grid Margin="0,15,0,10">
@@ -27,9 +33,24 @@
         </Grid>
         <Slider x:Name="OpacitySlider" Minimum="0.1" Maximum="1.0" Value="0.5" 
                 TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="OpacitySlider_ValueChanged"/>
-        <Button Content="Choose Text Color..." Margin="0,10,0,0" Padding="5"
+        <Button Content="Choose Text Color..." Margin="0,10,0,10" Padding="5"
                 Background="#FFEEEEEE" Foreground="Black" BorderBrush="#FF999999" Click="ColorButton_Click"/>
 
+        <!-- PADDING SETTINGS -->
+        <Grid Margin="0,15,0,10">
+            <TextBlock Text="Horizontal Padding" FontWeight="Bold" HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding ElementName=HPadSlider, Path=Value, StringFormat={}{0:F3}}" HorizontalAlignment="Right" Foreground="Black"/>
+        </Grid>
+        <Slider x:Name="HPadSlider" Minimum="0.0" Maximum="0.5" Value="0.375" 
+                TickFrequency="0.001" IsSnapToTickEnabled="True" ValueChanged="HPadSlider_ValueChanged"/>
+
+        <Grid Margin="0,15,0,10">
+            <TextBlock Text="Vertical Padding" FontWeight="Bold" HorizontalAlignment="Left"/>
+            <TextBlock Text="{Binding ElementName=VPadSlider, Path=Value, StringFormat={}{0:F3}}" HorizontalAlignment="Right" Foreground="Black"/>
+        </Grid>
+        <Slider x:Name="VPadSlider" Minimum="0.0" Maximum="0.5" Value="0.375" 
+                TickFrequency="0.001" IsSnapToTickEnabled="True" ValueChanged="VPadSlider_ValueChanged"/>
+        
         <!-- BACKGROUND SETTINGS -->
         <Grid Margin="0,20,0,10">
             <TextBlock Text="Background Opacity" FontWeight="Bold" HorizontalAlignment="Left"/>

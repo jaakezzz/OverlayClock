@@ -27,6 +27,22 @@ namespace OverlayClock
 
             // Set the Font dropdown to match the clock's current font
             FontComboBox.SelectedItem = _mainWindow.ClockText.FontFamily;
+
+            // Set the Horizontal and Vertical Padding sliders to match the clock's current padding multipliers
+            HPadSlider.Value = _mainWindow.HorizontalPaddingMultiplier;
+            VPadSlider.Value = _mainWindow.VerticalPaddingMultiplier;
+
+            // Find all connected monitors and add them to the dropdown
+            var screens = System.Windows.Forms.Screen.AllScreens;
+            for (int i = 0; i < screens.Length; i++)
+            {
+                // Label the primary monitor clearly for the user
+                string label = screens[i].Primary ? $"Display {i + 1} (Primary)" : $"Display {i + 1}";
+                MonitorComboBox.Items.Add(label);
+            }
+
+            // Set the dropdown to match the clock's current monitor
+            MonitorComboBox.SelectedIndex = _mainWindow.CurrentMonitorIndex < screens.Length ? _mainWindow.CurrentMonitorIndex : 0;
         }
 
         // Trigger a save to the text file automatically when the user closes the settings window
@@ -36,9 +52,22 @@ namespace OverlayClock
             _mainWindow?.SaveSettings();
         }
 
-        // ------------------
+        // ----------------
+        // DISPLAY SETTINGS
+        // ----------------
+
+        private void MonitorComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_mainWindow == null || MonitorComboBox.SelectedIndex == -1) return;
+
+            // Update the main window's tracker and command it to jump to the new screen
+            _mainWindow.CurrentMonitorIndex = MonitorComboBox.SelectedIndex;
+            _mainWindow.MoveToMonitor(_mainWindow.CurrentMonitorIndex);
+        }
+
+        // -------------
         // TEXT SETTINGS
-        // ------------------
+        // -------------
 
         private void OpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
@@ -75,9 +104,22 @@ namespace OverlayClock
             }
         }
 
-        // ------------------
+        private void FontComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_mainWindow == null || FontComboBox.SelectedItem == null) return;
+
+            // Cast the selected item to a WPF FontFamily and apply it to both texts
+            var newFont = (System.Windows.Media.FontFamily)FontComboBox.SelectedItem;
+            _mainWindow.ClockText.FontFamily = newFont;
+            _mainWindow.GhostText.FontFamily = newFont;
+
+            // Trigger the main window to update its own layout
+            _mainWindow.RefreshClockLayout();
+        }
+
+        // -------------------
         // BACKGROUND SETTINGS
-        // ------------------
+        // -------------------
 
         private void BgOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
@@ -117,29 +159,31 @@ namespace OverlayClock
             _mainWindow.RefreshClockLayout();
         }
 
-        private void FontComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        private void HPadSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
         {
-            if (_mainWindow == null || FontComboBox.SelectedItem == null) return;
+            if (_mainWindow == null) return;
+            _mainWindow.HorizontalPaddingMultiplier = e.NewValue;
+            _mainWindow.RefreshClockLayout();
+        }
 
-            // Cast the selected item to a WPF FontFamily and apply it to both texts
-            var newFont = (System.Windows.Media.FontFamily)FontComboBox.SelectedItem;
-            _mainWindow.ClockText.FontFamily = newFont;
-            _mainWindow.GhostText.FontFamily = newFont;
-
-            // Trigger the main window to update its own layout
+        private void VPadSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_mainWindow == null) return;
+            _mainWindow.VerticalPaddingMultiplier = e.NewValue;
             _mainWindow.RefreshClockLayout();
         }
 
         // ----------------
         // RESTORE DEFAULTS
         // ----------------
+
         private void DefaultsButton_Click(object sender, RoutedEventArgs e)
         {
             if (_mainWindow == null) return;
 
             // 1. Reset the Main Window to your original XAML values
             _mainWindow.ClockText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(128, 255, 255, 255)); // #80FFFFFF
-            _mainWindow.ClockBackground.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(128, 0, 0, 0)); // #80000000
+            _mainWindow.ClockBackground.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0, 0, 0, 0)); // #00000000
 
             var defaultFont = new System.Windows.Media.FontFamily("Segoe UI");
             _mainWindow.ClockText.FontFamily = defaultFont;
@@ -148,12 +192,17 @@ namespace OverlayClock
             _mainWindow.ClockText.FontSize = 16;
             _mainWindow.GhostText.FontSize = 16;
 
+            _mainWindow.HorizontalPaddingMultiplier = 0.375;
+            _mainWindow.VerticalPaddingMultiplier = 0.375;
+
             _mainWindow.RefreshClockLayout();
 
             // 2. Update the UI sliders in this window to match the reset
             SizeSlider.Value = 16;
             OpacitySlider.Value = 0.5;
             BgOpacitySlider.Value = 0;
+            HPadSlider.Value = 0.375;
+            VPadSlider.Value = 0.375;
 
             // 3. Scan the combobox to re-select the default font visually
             foreach (System.Windows.Media.FontFamily font in FontComboBox.Items)

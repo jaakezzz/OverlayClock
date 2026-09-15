@@ -4,11 +4,16 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using System.Windows.Media;
+using System.Collections.Generic;
 
 namespace OverlayClock
 {
     public partial class MainWindow : Window
     {
+        public int CurrentMonitorIndex { get; set; } = 0;
+        public double HorizontalPaddingMultiplier { get; set; } = 0.375;
+        public double VerticalPaddingMultiplier { get; set; } = 0.375;
+
         // Win32 API imports for making the window click-through
         [DllImport("user32.dll")]
         private static extern int GetWindowLong(IntPtr hwnd, int index);
@@ -36,15 +41,10 @@ namespace OverlayClock
             // Run the layout math immediately so it looks perfect before settings are ever opened
             RefreshClockLayout();
 
-            // Calculate exact top-right placement on load
             this.Loaded += (s, e) =>
             {
-                // 20 pixels of padding from the top and right edges
-                double padding = 1;
-
-                this.Top = padding;
-                // PrimaryScreenWidth automatically accounts for Windows Display Scaling/Zoom
-                this.Left = SystemParameters.PrimaryScreenWidth - this.Width - padding;
+                // We use the new MoveToMonitor method to handle placement dynamically
+                MoveToMonitor(CurrentMonitorIndex);
             };
 
             // Set up a timer to run every 100 milliseconds
@@ -58,8 +58,11 @@ namespace OverlayClock
             // -----------------
 
             trayIcon = new System.Windows.Forms.NotifyIcon();
- 
-            trayIcon.Icon = System.Drawing.SystemIcons.Application;     // For now, use a default built-in Windows icon
+
+            // Load the embedded icon
+            var iconStream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Clock_128.ico")).Stream;
+            
+            trayIcon.Icon = new System.Drawing.Icon(iconStream);
             trayIcon.Text = "Overlay Clock";
             trayIcon.Visible = true;
 
@@ -80,13 +83,18 @@ namespace OverlayClock
         {
             try
             {
-                // Convert colors and fonts to standard string formats
-                string textColor = ((SolidColorBrush)ClockText.Foreground).Color.ToString();
-                string bgColor = ((SolidColorBrush)ClockBackground.Background).Color.ToString();
-                string font = ClockText.FontFamily.Source;
-                string size = ClockText.FontSize.ToString();
+                // We now explicitly label every value so order doesn't matter
+                var lines = new System.Collections.Generic.List<string>
+                {
+                    $"TextColor={((SolidColorBrush)ClockText.Foreground).Color}",
+                    $"BgColor={((SolidColorBrush)ClockBackground.Background).Color}",
+                    $"Font={ClockText.FontFamily.Source}",
+                    $"Size={ClockText.FontSize}",
+                    $"Monitor={CurrentMonitorIndex}",
+                    $"HPad={HorizontalPaddingMultiplier}",
+                    $"VPad={VerticalPaddingMultiplier}"
+                };
 
-                string[] lines = { textColor, bgColor, font, size };
                 System.IO.File.WriteAllLines("settings.txt", lines);
             }
             catch { /* Silently ignore file locking issues during shutdown */ }
@@ -96,28 +104,88 @@ namespace OverlayClock
         {
             try
             {
-                if (System.IO.File.Exists("settings.txt"))
+                if (!System.IO.File.Exists("settings.txt")) return;
+
+                string[] lines = System.IO.File.ReadAllLines("settings.txt");
+
+                // 1. Parse the file into a searchable Dictionary
+                var settingsDict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string line in lines)
                 {
-                    string[] lines = System.IO.File.ReadAllLines("settings.txt");
-                    if (lines.Length >= 4)
+                    int equalsIndex = line.IndexOf('=');
+                    if (equalsIndex > 0)
                     {
-                        // Convert strings back to WPF objects
-                        ClockText.Foreground = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(lines[0]));
-                        ClockBackground.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(lines[1]));
-
-                        var savedFont = new System.Windows.Media.FontFamily(lines[2]);
-                        ClockText.FontFamily = savedFont;
-                        GhostText.FontFamily = savedFont;
-
-                        if (double.TryParse(lines[3], out double size))
-                        {
-                            ClockText.FontSize = size;
-                            GhostText.FontSize = size;
-                        }
+                        string key = line.Substring(0, equalsIndex).Trim();
+                        string value = line.Substring(equalsIndex + 1).Trim();
+                        settingsDict[key] = value;
                     }
                 }
+
+                // 2. Safely apply settings ONLY if the dictionary actually contains them
+
+                if (settingsDict.TryGetValue("TextColor", out string tc))
+                    ClockText.Foreground = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(tc));
+
+                if (settingsDict.TryGetValue("BgColor", out string bg))
+                    ClockBackground.Background = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(bg));
+
+                if (settingsDict.TryGetValue("Font", out string font))
+                {
+                    var savedFont = new System.Windows.Media.FontFamily(font);
+                    ClockText.FontFamily = savedFont;
+                    GhostText.FontFamily = savedFont;
+                }
+
+                if (settingsDict.TryGetValue("Size", out string sizeStr) && double.TryParse(sizeStr, out double size))
+                {
+                    ClockText.FontSize = size;
+                    GhostText.FontSize = size;
+                }
+
+                if (settingsDict.TryGetValue("Monitor", out string monStr) && int.TryParse(monStr, out int monitor))
+                    CurrentMonitorIndex = monitor;
+
+                if (settingsDict.TryGetValue("HPad", out string hPadStr) && double.TryParse(hPadStr, out double hPad))
+                    HorizontalPaddingMultiplier = hPad;
+
+                if (settingsDict.TryGetValue("VPad", out string vPadStr) && double.TryParse(vPadStr, out double vPad))
+                    VerticalPaddingMultiplier = vPad;
             }
-            catch { /* If the file is corrupted, the app will just fall back to the XAML defaults */ }
+            catch { /* If the file has garbage data, it fails gracefully to XAML defaults */ }
+        }
+
+        public void MoveToMonitor(int monitorIndex)
+        {
+            var screens = System.Windows.Forms.Screen.AllScreens;
+
+            // Fallback to the primary monitor if their saved monitor is currently unplugged
+            if (monitorIndex < 0 || monitorIndex >= screens.Length)
+            {
+                monitorIndex = 0;
+            }
+
+            var targetScreen = screens[monitorIndex];
+
+            // Grab the active WPF DPI scaling multipliers
+            PresentationSource source = PresentationSource.FromVisual(this);
+            double dpiX = 1.0;
+            double dpiY = 1.0;
+
+            if (source != null && source.CompositionTarget != null)
+            {
+                dpiX = source.CompositionTarget.TransformFromDevice.M11;
+                dpiY = source.CompositionTarget.TransformFromDevice.M22;
+            }
+
+            double padding = 1;
+
+            // Multiply the physical screen coordinates by the DPI multiplier to get exact WPF coordinates
+            double dipRight = targetScreen.Bounds.Right * dpiX;
+            double dipTop = targetScreen.Bounds.Top * dpiY;
+
+            this.Left = dipRight - this.Width - padding;
+            this.Top = dipTop + padding;
         }
 
         // ----------------------
@@ -142,9 +210,8 @@ namespace OverlayClock
             GhostText.Margin = skinTightMargin;
 
             // Proportional Background Padding
-            // Multipliers: 0.375 yields exactly 6px at size 16.
-            double hPad = size * 0.375;
-            double vPad = size * 0.375;
+            double hPad = size * HorizontalPaddingMultiplier;
+            double vPad = size * VerticalPaddingMultiplier;
             ClockBackground.Padding = new Thickness(hPad, vPad, hPad, vPad);
         }
 
